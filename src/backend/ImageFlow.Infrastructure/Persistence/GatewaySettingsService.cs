@@ -89,7 +89,9 @@ public sealed class GatewaySettingsService(QueueDb db, QueueGate gate, EngineOpt
             var effective = options.Effective;
             var sameProvider = setup.Provider == effective.Provider;
             var sameEndpoint = setup.Provider != "OpenAICompatible" || effective.GetBaseUri().AbsoluteUri == baseUrl;
-            if (sameProvider && sameEndpoint && string.IsNullOrEmpty(setup.ApiKey))
+            var settings = await db.RuntimeSettings.SingleAsync(ct);
+            if (sameProvider && sameEndpoint && string.IsNullOrEmpty(setup.ApiKey) &&
+                (setup.Provider != "Mock" || settings.ProviderOverride == "Mock"))
                 return new(await runtime.Get(ct));
             if (setup.Provider != "Mock" && string.IsNullOrEmpty(setup.ApiKey))
                 return new(Failure: FailureKind.InvalidInput, Message: "Enter an API key to configure this provider.");
@@ -97,7 +99,6 @@ public sealed class GatewaySettingsService(QueueDb db, QueueGate gate, EngineOpt
             if (await HasRunningRequests(ct))
                 return new(Failure: FailureKind.Conflict, Message: "Wait for running requests to finish before saving the provider.");
 
-            var settings = await db.RuntimeSettings.SingleAsync(ct);
             var previousCredential = settings.LocalCredentialId;
             Guid? credentialId = setup.Provider == "Mock" ? null : Guid.NewGuid();
             var updated = options.WithProvider(setup.Provider, credentialId, credentialId == null ? null : setup.ApiKey);

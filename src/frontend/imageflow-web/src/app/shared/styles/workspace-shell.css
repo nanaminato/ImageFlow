@@ -13,9 +13,9 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 34px;
   padding: 18px 12px;
-  background: linear-gradient(155deg, #eef3fa 0%, #f4f6fa 70%);
+  background: linear-gradient(165deg, #e2efff, #eef2fa 46%, #ecebf8);
   border-right: 1px solid var(--if-line);
   overflow-y: auto;
 }
@@ -57,8 +57,8 @@
   min-height: 42px;
 }
 .workspace-nav a svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   flex: none;
 }
 .workspace-nav a .nav-label,
@@ -80,7 +80,8 @@
 }
 .workspace-nav a.is-current {
   color: var(--if-brand);
-  background: var(--if-brand-soft);
+  background: #ffffffbd;
+  box-shadow: var(--if-shadow);
 }
 .workspace-nav a.is-current > span:not(.nav-label) {
   background: #d5e7f9;
@@ -148,6 +149,8 @@
   font-weight: 650;
 }
 .hero p {
+  max-width: none;
+  text-wrap: balance;
   font-size: 14px;
 }
 .create-heading {
@@ -155,7 +158,10 @@
   padding: clamp(22px, 3vw, 36px);
   border: 1px solid #d9e5f3;
   border-radius: var(--if-radius-lg);
-  background: linear-gradient(110deg, #e7f1fd, #f2f5fc 75%, #eaeefb);
+  background: url('/flow.svg') right center / 48% 100% no-repeat,
+    linear-gradient(110deg, #edf6ff, #d6e9ff 70%, #dadfff);
+  padding-right: 45%;
+  min-height: 154px;
 }
 .planner-icon {
   display: grid;
@@ -165,7 +171,8 @@
   place-items: center;
   border-radius: 8px;
   color: var(--if-brand);
-  background: var(--if-brand-soft);
+  background: #ffffffbd;
+  box-shadow: var(--if-shadow);
 }
 .planner-icon svg {
   width: 21px;
@@ -268,11 +275,14 @@
 .create-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(230px, 30%);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 }
+.create-layout .panel {
+  margin-bottom: 0;
+}
 .create-layout .plan-import {
-  grid-column: 1;
+  grid-column: 1 / -1;
   margin-bottom: 0;
 }
 .plan-import-actions {
@@ -284,24 +294,36 @@
 }
 .create-layout .management-overview {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
+  align-self: stretch;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .management-overview a {
-  padding: 14px 16px;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  padding: 16px 20px;
+  gap: 6px 10px;
   box-shadow: var(--if-shadow);
 }
 .management-overview a:hover {
   background: #fafdff;
+  box-shadow: 0 4px 12px #18457414;
 }
 .management-overview a > span {
   font-size: 14px;
   font-weight: 600;
 }
+.management-overview small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
 .management-overview strong {
-  font-size: 24px;
+  grid-area: 1 / 2;
+  font-weight: 600;
+  font-size: 26px;
 }
 .gallery {
   gap: 12px;
@@ -525,5 +547,68 @@
   }
   .header-tools {
     gap: 4px;
+  }
+}
+
+.workspace-sidebar .brand-mark {
+  background: linear-gradient(145deg, #16bcf5, #0067cc 55%, #5849cf);
+}
+.workspace-nav a:hover {
+  background: #ffffff96;
+}
+.workspace-nav a.is-current {
+  font-weight: 600;
+}
+.panel-titles h2,
+.page-heading h1 {
+  font-weight: 600;
+}
+.plan-import-actions a {
+  color: var(--if-brand);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+app-prompt-planner .hint {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--if-line);
+}
+app-prompt-planner .form-bottom {
+  margin-top: 20px;
+  justify-content: space-between;
+}
+.management-overview a:focus-visible,
+.workspace-nav a:focus-visible,
+.plan-import-actions a:focus-visible {
+  outline: 2px solid var(--if-brand);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-nav a, .management-overview a, .managed-plan {
+    transition: background-color 150ms, box-shadow 150ms, border-color 150ms;
+  }
+}
+@media (max-width: 640px) {
+  .create-heading {
+    padding: 18px 18px 68px;
+    background-size: 245px 74px, cover;
+    background-position: right bottom;
+    min-height: 0;
+  }
+}
+@media (min-width: 901px) {
+  .plan-import {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .plan-import-actions {
+    margin: 0;
+    gap: 20px;
+  }
+  .plan-import .error {
+    flex-basis: 100%;
   }
 }

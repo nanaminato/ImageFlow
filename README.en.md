@@ -312,3 +312,10 @@ Deletion-card timestamps come from the existing persisted `Plan.CreatedAt` field
 The header separates **Concurrency limit** (the persisted setting) from **Generating now** (the count of image tasks currently Running across all jobs, refreshed through SSE). Pending, retry-waiting, completed and unknown tasks are excluded; already-sent requests still count even if their parent job is paused or cancelled. The Live badge describes the browser/backend update connection, not provider activity.
 
 Image settings includes 4K landscape **3840×2160** and portrait **2160×3840** presets when the configured provider allows custom dimensions. For GPT-Image-2.5, preset resolutions above 2560×1440 total pixels (including 2048×2048) are labeled **Experimental**. Users can select and save them directly without an extra confirmation step; normal dimension validation and configured provider capabilities still apply. These presets do not establish gateway support or trigger a paid probe.
+
+
+## Windows packages
+
+Install the x64 ASP.NET Core Runtime 10. After installing ImageFlow, launch it from the Start menu. For the portable ZIP, extract all files and double-click `ImageFlow.Api.exe`. Double-click the tray icon to reopen the workspace or right-click it to exit. ImageFlow opens `http://127.0.0.1:5090/` in the default browser and stores data under `%LOCALAPPDATA%\ImageFlow\data`.
+
+To build both packages after installing frontend dependencies, run `./packaging/relaxpack/Build-WindowsPackage.ps1 -ToolsDirectory E:/RelaxPack/out/tools-win-x64 -Version 1.0.0` with a published RelaxPack x64 tools bundle. The script verifies the external runtime prerequisite, assembles the Angular assets, and produces the installer, portable ZIP, and checksum report under `output/`.

@@ -6,7 +6,7 @@ public sealed record SettingsDefaults(string PromptModel, string ImageModel, str
     string ImageComplexity, int MaxConcurrency, int MaxAttempts);
 public sealed record SettingsView(string Provider, string PromptModel, string ImageModel, int MaxConcurrency,
  decimal EstimatedCostPerImageUsd, int Revision, bool EstimateConfirmed, string ImageSize, string ImageQuality,
- string ImageComplexity, string OutputFormat, int MaxPrompts = 20, int MaxContinuousImages = 1000, ImageCapability[]? ImageCapabilities = null, string[]? PromptModels = null, int MaxAttempts = 3, SettingsDefaults? Defaults = null, GatewayConfiguration? Gateway = null);
+ string ImageComplexity, string OutputFormat, int MaxPrompts = 20, int MaxContinuousImages = 1000, ImageCapability[]? ImageCapabilities = null, string[]? PromptModels = null, int MaxAttempts = 3, SettingsDefaults? Defaults = null, GatewayConfiguration? Gateway = null, string? ProviderSetupReason = null);
 public sealed class RuntimeSettingsService(IRuntimeSettingsRepository repository, QueueGate gate, EngineOptions options)
 {
     public async Task Initialize(CancellationToken ct)
@@ -95,10 +95,16 @@ public sealed class RuntimeSettingsService(IRuntimeSettingsRepository repository
             imageDefaults.Quality, imageDefaults.Complexity, effective.MaxConcurrency, effective.MaxAttempts);
         var gateway = effective.Provider == "OpenAICompatible"
             ? new GatewayConfiguration(effective.GetBaseUri().AbsoluteUri, promptModels, effective.CompatibleCapabilities.ImageModels) : null;
+        string? setupReason = null;
+        if (effective.Provider == "Mock")
+        {
+            if (settings.ProviderOverride is "OpenAI" or "OpenAICompatible") setupReason = "CredentialUnavailable";
+            else if (options.IsDesktop && settings.ProviderOverride == null) setupReason = "FirstRun";
+        }
         return new(effective.Provider, ResolvePromptModel(settings.PromptModel, effective), execution.Model, settings.MaxConcurrency,
             settings.EstimatedCostPerImageUsd, settings.Revision,
             settings.EstimatedCostPerImageUsd == 0 || settings.EstimateConfiguration == Fingerprint(execution),
             execution.Size, execution.Quality, execution.Complexity, execution.OutputFormat, ImageCapabilities: ModelCatalog.AvailableImages(effective), PromptModels: promptModels,
-            MaxAttempts: settings.MaxAttempts ?? effective.MaxAttempts, Defaults: defaults, Gateway: gateway);
+            MaxAttempts: settings.MaxAttempts ?? effective.MaxAttempts, Defaults: defaults, Gateway: gateway, ProviderSetupReason: setupReason);
     }
 }

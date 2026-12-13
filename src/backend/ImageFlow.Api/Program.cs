@@ -1,11 +1,26 @@
+using System.Net;
 using ImageFlow;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
-var builder = WebApplication.CreateBuilder(args);
+var desktop = OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, "appsettings.Desktop.json"));
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = desktop ? AppContext.BaseDirectory : null
+});
+if (desktop)
+{
+    var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    if (string.IsNullOrEmpty(localData)) throw new InvalidOperationException("Windows Local AppData is unavailable.");
+    builder.Configuration.AddJsonFile("appsettings.Desktop.json", optional: false, reloadOnChange: false);
+    builder.Configuration["Engine:DataDirectory"] = Path.Combine(localData, "ImageFlow", "data");
+}
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
     .AddEnvironmentVariables().AddCommandLine(args);
+var desktopPort = desktop ? builder.Configuration.GetValue("Desktop:Port", 5090) : 0;
+if (desktop) builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, desktopPort));
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 builder.Services.AddSingleton<EngineOptions>(s =>
@@ -13,6 +28,7 @@ builder.Services.AddSingleton<EngineOptions>(s =>
     var o = new EngineOptions();
     var engine = s.GetRequiredService<IConfiguration>().GetSection("Engine");
     engine.Bind(o);
+    o.IsDesktop = desktop;
     if (!engine.GetSection("CompatibleCapabilities").Exists()) o.CompatibleCapabilities = o.CompatibleDefaults;
     o.DataDirectory = Path.GetFullPath(o.DataDirectory, s.GetRequiredService<IWebHostEnvironment>().ContentRootPath);
     Directory.CreateDirectory(Path.Combine(o.DataDirectory, "images"));
@@ -51,6 +67,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddCors(x => x.AddDefaultPolicy(p => p.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 var app = builder.Build();
 var options = app.Services.GetRequiredService<EngineOptions>();
+using var instance = desktop ? new Semaphore(1, 1, @"Local\ImageFlow.Desktop." + desktopPort) : null;
+if (instance != null && !instance.WaitOne(0) && OperatingSystem.IsWindows())
+{
+    DesktopTray.Open(desktopPort);
+    return;
+}
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<QueueDb>();
@@ -80,5 +102,22 @@ api.MapTaskEndpoints();
 api.MapMediaEndpoints();
 api.MapEventEndpoints();
 if (hasWebRoot) app.MapFallbackToFile("index.html");
-app.Run();
+if (desktop && OperatingSystem.IsWindows())
+{
+    try
+    {
+        await app.StartAsync();
+        DesktopTray.Run(app, desktopPort, builder.Configuration.GetValue("Desktop:OpenBrowser", true));
+    }
+    catch (Exception error)
+    {
+        DesktopTray.MessageBoxW(0, error.Message, "ImageFlow", 0x10);
+    }
+    finally
+    {
+        await app.StopAsync();
+        await app.DisposeAsync();
+    }
+}
+else app.Run();
 public partial class Program { }

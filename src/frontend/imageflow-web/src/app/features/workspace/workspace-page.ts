@@ -1,6 +1,6 @@
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,6 +55,16 @@ export class WorkspacePage {
   });
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
+
+  constructor() {
+    let prompted = false;
+    effect(() => {
+      if (!prompted && this.store.settings()?.providerSetupReason && !this.store.busy()) {
+        prompted = true;
+        if (!this.dialog.openDialogs.length) untracked(() => this.openSettings());
+      }
+    });
+  }
 
   openSettings(): void {
     this.dialog.open(EngineSettingsDialog, {

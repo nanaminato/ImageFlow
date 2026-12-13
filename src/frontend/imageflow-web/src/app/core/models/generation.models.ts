@@ -81,6 +81,7 @@ export interface ProviderSetup {
 }
 
 export interface EngineSettings extends EngineDefaults {
+  providerSetupReason?: 'FirstRun' | 'CredentialUnavailable' | null;
   gateway?: GatewayConfiguration;
   defaults?: EngineDefaults;
   imageCapabilities?: ImageCapability[];

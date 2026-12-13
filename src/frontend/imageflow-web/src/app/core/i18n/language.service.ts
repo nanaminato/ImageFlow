@@ -45,7 +45,14 @@ export class LanguageService {
   }
 
   translate(text: string): string {
-    return this.language() === 'zh' ? (zh[text] ?? text) : text;
+    if (this.language() !== 'zh') return text;
+    if (Object.hasOwn(zh, text)) return zh[text];
+    const failure = /^OpenAI HTTP (\d{3}); request (.+)\.$/.exec(text);
+    if (failure) {
+      const requestId = failure[2] === 'unavailable' ? '未提供' : failure[2];
+      return `服务商返回 HTTP ${failure[1]}，请求 ID：${requestId}。`;
+    }
+    return text;
   }
 
   private updateDocument(): void {

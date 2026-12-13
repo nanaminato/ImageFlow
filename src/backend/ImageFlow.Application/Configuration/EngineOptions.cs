@@ -76,6 +76,7 @@ public class EngineOptions
     public int MaxConcurrency { get; set; } = 2;
     public string DataDirectory { get; set; } = "data";
     public int MaxAttempts { get; set; } = 3;
+    public bool IsDesktop { get; set; }
     public bool WorkerEnabled { get; set; } = true;
     public void Validate()
     {

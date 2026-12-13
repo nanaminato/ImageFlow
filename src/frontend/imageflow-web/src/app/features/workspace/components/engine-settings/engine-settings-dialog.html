@@ -31,11 +31,16 @@
   @if (editingProvider()) {
     <form #providerForm="ngForm" (ngSubmit)="saveProvider()">
       <h3>{{ 'Configure provider' | t }}</h3>
+      @if (store.settings()?.providerSetupReason === 'FirstRun') {
+        <p>{{ 'Choose your provider and save it for future launches. Select Mock for free previews.' | t }}</p>
+      } @else if (store.settings()?.providerSetupReason === 'CredentialUnavailable') {
+        <p class="error" role="alert">{{ 'The saved API key could not be read. Select the provider and enter your key again.' | t }}</p>
+      }
       <div class="settings-fields">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'Provider' | t }}</mat-label>
           <select matNativeControl name="provider" [(ngModel)]="provider" required>
-            <option value="Mock">Mock</option>
+            <option value="Mock">{{ 'Mock (free previews)' | t }}</option>
             <option value="OpenAI">OpenAI</option>
             <option value="OpenAICompatible">{{ 'Compatible gateway' | t }}</option>
           </select>
@@ -94,7 +99,7 @@
       <div class="settings-gateway-summary">
         <div>
           <strong>{{ 'Provider' | t }}</strong>
-          <div class="hint">{{ settings.provider }}</div>
+          <div class="hint">{{ settings.provider | t }}</div>
         </div>
         <button mat-stroked-button type="button" [disabled]="store.busy()" (click)="editProvider()">
           {{ 'Configure provider' | t }}
@@ -115,6 +120,6 @@
     <app-engine-settings [settings]="store.settings()" [busy]="store.busy()" (save)="save($event)" />
   }
   @if (store.error()) {
-    <p class="error" role="alert">{{ store.error() }}</p>
+    <p class="error" role="alert">{{ store.error() | t }}</p>
   }
 </mat-dialog-content>

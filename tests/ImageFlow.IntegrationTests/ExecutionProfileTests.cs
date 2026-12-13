@@ -157,6 +157,21 @@ public class ExecutionProfileTests
     }
 
     [Fact]
+    public async Task DesktopPromptsOnceWhenMockIsExplicitlySaved()
+    {
+        await using var app = new AppFactory { Worker = false };
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<EngineOptions>().IsDesktop = true;
+        var settings = scope.ServiceProvider.GetRequiredService<RuntimeSettingsService>();
+        var gateway = scope.ServiceProvider.GetRequiredService<GatewaySettingsService>();
+        Assert.Equal("FirstRun", (await settings.Get(default)).ProviderSetupReason);
+        var result = await gateway.Configure(new("Mock", null, null), settings, default);
+        Assert.Null(result.Value!.ProviderSetupReason);
+        var db = scope.ServiceProvider.GetRequiredService<QueueDb>();
+        Assert.Equal("Mock", (await db.RuntimeSettings.AsNoTracking().SingleAsync()).ProviderOverride);
+    }
+
+    [Fact]
     public async Task CleanInstallationCanEnableGatewayWithProtectedLocalCredentials()
     {
         const string key = "placeholder-key-for-isolated-test";

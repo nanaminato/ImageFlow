@@ -91,7 +91,7 @@ test('model, ratio and custom dimensions can be reviewed and saved', async ({ pa
 });
 
 test('a fresh workspace can configure a gateway and enter a masked key', async ({ page }) => {
-  let settings = { provider: 'Mock', revision: 1, maxConcurrency: 2,
+  let settings = { provider: 'Mock', providerSetupReason: 'FirstRun' as string | null, revision: 1, maxConcurrency: 2,
     estimatedCostPerImageUsd: 0, imageModel: 'mock-svg', imageSize: '768x512',
     promptModel: 'gpt-6-luna', imageQuality: 'preview', imageComplexity: 'none' };
   await page.route('**/api/v1/**', async route => {
@@ -101,7 +101,7 @@ test('a fresh workspace can configure a gateway and enter a masked key', async (
         provider: 'OpenAICompatible', baseUrl: 'https://setup.example/v1',
         apiKey: 'local-browser-fixture',
       });
-      settings = { ...settings, provider: 'OpenAICompatible', revision: 2 };
+      settings = { ...settings, provider: 'OpenAICompatible', providerSetupReason: null, revision: 2 };
       await route.fulfill({ json: {
         ...settings, gateway: {
           baseUrl: 'https://setup.example/v1/', promptModels: ['gpt-6-luna'], imageModels: ['gpt-image-2.6-flare'],
@@ -115,11 +115,9 @@ test('a fresh workspace can configure a gateway and enter a masked key', async (
       await route.fulfill({ json: [] });
     }
   });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['zh-CN'] }));
   await page.goto('/');
-  await page.getByLabel(/Language|语言/, { exact: true }).selectOption('zh');
-  await page.getByRole('button', { name: '引擎设置' }).click();
-  await page.getByRole('button', { name: '配置服务商' }).click();
-  await page.locator('select[name=provider]').selectOption('OpenAICompatible');
+  await expect(page.locator('select[name=provider]')).toHaveValue('OpenAICompatible');
   await page.getByLabel('网关基础地址').fill('https://setup.example/v1');
   const save = page.getByRole('button', { name: '保存服务商' });
   await expect(save).toBeDisabled();

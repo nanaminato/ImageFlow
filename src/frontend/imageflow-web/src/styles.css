@@ -39,7 +39,10 @@ html {
   --mat-sys-surface-container-highest: #e3e8ef;
   --mat-sys-on-surface: var(--if-ink);
   --mat-sys-on-surface-variant: var(--if-muted);
-  --mat-sys-outline: #777d86;
+  --mat-sys-outline: #9199a3;
+  --mat-form-field-outlined-outline-color: #b3bac4;
+  --mat-button-outlined-outline-color: var(--if-line-strong);
+  --mat-button-filled-label-text-weight: 600;
   --mat-sys-outline-variant: var(--if-line);
   --mat-button-filled-container-shape: 4px;
   --mat-button-outlined-container-shape: 4px;

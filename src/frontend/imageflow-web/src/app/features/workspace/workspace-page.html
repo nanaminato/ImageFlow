@@ -104,7 +104,7 @@
         </span>
         <span class="provider-pill">
           @if (store.settings(); as settings) {
-            {{ settings.provider }}
+            {{ settings.provider | t }}
             <span class="provider-count" [title]="'Running image requests, updated from job status.' | t"
               >· {{ 'Concurrency limit' | t }}: {{ settings.maxConcurrency }} · {{ 'Generating now' | t }}: {{ store.runningImageRequests() }}</span
             >
@@ -133,7 +133,7 @@
         <p class="hint" role="status">{{ 'Deletion was saved. Some image files are in use; cleanup will retry automatically.' | t }} ({{ pendingFiles() }})</p>
       }
       @if (store.error()) {
-        <div class="error" role="alert">{{ store.error() }}</div>
+        <div class="error" role="alert">{{ store.error() | t }}</div>
       }
       @if (store.busy()) {
         <mat-progress-bar class="busy-bar" mode="indeterminate" />

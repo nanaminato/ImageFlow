@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 600 180" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".6" y2="1">
+      <stop stop-color="#86f5ff"/><stop offset=".52" stop-color="#29baff"/><stop offset="1" stop-color="#115bdd"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".9" y2=".3">
+      <stop stop-color="#092495"/><stop offset=".53" stop-color="#3151ef"/><stop offset="1" stop-color="#9e99ff"/>
+    </linearGradient>
+    <linearGradient id="silk" x2=".25" y2="1">
+      <stop stop-color="#ccecff"/><stop offset=".5" stop-color="#6fabff"/><stop offset="1" stop-color="#3443db"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#silk)" d="M160 200C308 184 309 9 458-20H620V200Z"/>
+  <path fill="url(#fold)" d="M260 200C406 151 330 54 553-20H620V200Z"/>
+  <path fill="url(#sky)" d="M0 211C224 158 176 37 348 48S455 182 632 11V211Z"/>
+  <path fill="url(#fold)" d="M165 203C286 181 254 39 353 49C469 61 388 176 624 34V210Z"/>
+  <path fill="url(#silk)" d="M228 201C439 152 419 8 603 22V201Z"/>
+  <path fill="url(#sky)" d="M306 206C484 165 475 66 622 52V206Z"/>
+</svg>
+

@@ -274,6 +274,18 @@ Playwright 启动独立 Mock API 和 Angular，覆盖规划、编辑、入队、
 
 若 Windows 沙箱无法清理自动启动的服务进程，可手动启动使用全新 Mock 数据目录的 API 和 Angular，设置 `IMAGEFLOW_E2E_EXTERNAL=1` 后测试。后端测试使用隔离的真实 SQLite 文件，默认不发出付费请求。
 
+### Windows 安装包和便携包
+
+Windows x64 用户需安装 **ASP.NET Core Runtime 10（x64）**。安装包完成后可从开始菜单启动；便携包解压后双击 `ImageFlow.Api.exe`。程序自动打开浏览器，访问 `http://127.0.0.1:5090/`。双击系统托盘图标可重新打开工作区，右键菜单可打开工作区或退出程序。关闭浏览器后服务继续运行。首次启动会提示选择并保存服务商。关闭提示后暂用 Mock，明确保存 Mock 后将记住选择。桌面版与开发版使用独立的数据库和密钥。桌面版数据保存在 `%LOCALAPPDATA%\ImageFlow\data`。
+
+构建者在本仓库根目录运行以下命令，指定已发布的 RelaxPack x64 工具包目录。工具包须同时有 CLI 和原生引导程序。
+
+```powershell
+./packaging/relaxpack/Build-WindowsPackage.ps1 -ToolsDirectory E:/RelaxPack/out/tools-win-x64 -Version 1.0.0
+```
+
+脚本发布依赖框架的后端、合并 Angular 构建产物，再用 RelaxPack 生成安装 EXE、便携 ZIP 和校验报告。默认输出到 `output/ImageFlow-1.0.0-win-x64/`。目标机器无需 Node.js、.NET SDK 或 RelaxPack。
+
 ### 单进程静态托管
 
 ```powershell

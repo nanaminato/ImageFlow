@@ -28,6 +28,13 @@ export class EngineSettingsDialog {
   protected gatewayPromptModels = '';
   protected gatewayImageModels = '';
 
+  constructor() {
+    if (this.store.settings()?.providerSetupReason) {
+      this.editProvider();
+      this.provider = 'OpenAICompatible';
+    }
+  }
+
   protected editProvider() {
     const settings = this.store.settings();
     this.store.dismissError();

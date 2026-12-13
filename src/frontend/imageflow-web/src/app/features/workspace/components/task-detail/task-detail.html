@@ -3,8 +3,8 @@
   <code>{{ task().id }}</code>
   <p>{{ task().promptText }}</p>
   <p>{{ 'Status:' | t }} {{ task().status | t }}</p>
-  @if (task().error) {
-    <p class="error">{{ task().error }}</p>
+  @if (task().error; as message) {
+    <p class="error">{{ message | t }}</p>
   }
   @if (task().nextAttemptAt) {
     <p>
@@ -28,7 +28,7 @@
         }}
       </p>
       <p>
-        {{ attempt.provider }} / {{ attempt.model }} {{ '· Request ID:' | t }}
+        {{ attempt.provider | t }} / {{ attempt.model }} {{ '· Request ID:' | t }}
         {{ attempt.requestId || 'Unavailable' | t }}
       </p>
       <p>
@@ -36,7 +36,7 @@
         {{ attempt.costDisposition | t }}
       </p>
       @if (attempt.error) {
-        <p class="error">{{ attempt.error }}</p>
+        <p class="error">{{ attempt.error | t }}</p>
       }
       @if (attempt.usageJson) {
         <pre>{{ attempt.usageJson }}</pre>
