@@ -6,6 +6,20 @@ For annotated interface screenshots, see the [Chinese README](README.md#界面�
 
 A reusable, local-first image-generation engine built with **.NET 10, ASP.NET Core, EF Core SQLite, Angular 22.3.0, Angular Material and NgRx Signal Store 22**. Angular's stable npm `latest` tag was verified on 2026-11-19; the lockfile pins the resolved dependencies.
 
+## Import a collection
+
+In **Create collection → Import collection**, download the template or upload a UTF-8 JSON file (up to 1 MiB) such as `{"theme":"Coastal watercolor","prompts":["A harbor at sunrise","Sea mist over a rocky headland"]}`. Provide a nonblank theme of up to 2,000 characters and 1–20 nonblank prompts of up to 8,000 characters each. The app saves a draft and opens it for review. Import makes no provider calls and creates no queue job. API clients can send the same JSON to `POST /api/v1/plans/import`.
+
+## Configured defaults
+
+In **Settings**, **Use configured defaults** fills the form from the effective server configuration for prompt and image models, dimensions, quality, complexity, concurrency, and the maximum number of attempts per image. Review the form and save to persist your choices. The attempt limit includes the first request and applies to newly queued jobs. The shipped `appsettings.json` contains the non-secret defaults and starts in Mock mode. Use **Settings → Configure provider** to select OpenAI or a compatible gateway, enter your API key, and provide the compatible gateway HTTPS URL. The UI saves credentials in protected local files and SQLite stores only credential references. On Windows, the encryption key ring is protected using DPAPI and access to its directory is restricted to the service account. If the app cannot read the stored credentials, it starts in Mock mode so the provider can be configured again. Saved provider settings take precedence over file defaults.
+
+For an OpenAI-compatible provider, **Settings → Edit gateway** lets the local operator change the HTTPS base URL and the prompt and image model lists. The app uses configuration-file values until the first edit, then reads the saved SQLite override across restarts. Saving requires an idle provider and uses the configured gateway credential for subsequent requests. Queued jobs retain their endpoint and model snapshots.
+
+## Prompt planning model
+
+For a non-Mock provider, open **Settings → Prompt model** to select the model for new plans. Official OpenAI options include GPT-6 Luna, GPT-6.1 Terra/Sol, GPT-6.2 Sol/Astra, and GPT-6.3 Astra, subject to project access. Compatible gateways expose only models declared under `CompatibleCapabilities:PromptModels` for Responses JSON Schema. Saved choices apply immediately and persist in SQLite. If a saved choice is unavailable under the current provider, the configured `Engine:PromptModel` is used.
+
 ## Implemented
 
 - Theme → persisted prompt plan → editable review → idempotent finite job → generated image gallery/download.

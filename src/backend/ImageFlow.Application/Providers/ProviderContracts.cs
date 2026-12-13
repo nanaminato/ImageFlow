@@ -1,6 +1,6 @@
 namespace ImageFlow;
 
-public interface IPromptPlanningProvider { Task<string[]> PlanAsync(string theme, int count, CancellationToken ct); }
+public interface IPromptPlanningProvider { Task<string[]> PlanAsync(string theme, int count, string model, CancellationToken ct); }
 public sealed record ImageGenerationRequest(string Prompt, string Provider, string ProviderProfile,
     string Endpoint, string CredentialReference, string AdapterVersion, string Model, string Size,
     string Quality, string Complexity, string OutputFormat);

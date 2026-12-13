@@ -29,12 +29,12 @@ test.describe('interface language', () => {
   }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
-    await expect(page.getByRole('heading', { name: '从一个想法，到一组作品。' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '创建作品集' })).toBeVisible();
     await page.getByLabel('主题与约束').fill('海滨日出 / seaside sunrise');
     await page.getByLabel('语言', { exact: true }).selectOption('en');
     await expect(page.getByLabel('Theme & constraints')).toHaveValue('海滨日出 / seaside sunrise');
     await expect(
-      page.getByRole('heading', { name: 'From an idea to a collection.' }),
+      page.getByRole('heading', { name: 'Create collection' }),
     ).toBeVisible();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');

@@ -4,7 +4,7 @@ namespace ImageFlow;
 
 public class MockProvider : IPromptPlanningProvider, IImageGenerationProvider
 {
-    public Task<string[]> PlanAsync(string theme, int count, CancellationToken ct) => Task.FromResult(Enumerable.Range(1, count).Select(i => $"{theme}; composition {i}; {(i % 3 == 0 ? "soft watercolor" : i % 3 == 1 ? "cinematic wide angle" : "detailed close-up")}; intentional lighting, no lettering.").ToArray());
+    public Task<string[]> PlanAsync(string theme, int count, string model, CancellationToken ct) => Task.FromResult(Enumerable.Range(1, count).Select(i => $"{theme}; composition {i}; {(i % 3 == 0 ? "soft watercolor" : i % 3 == 1 ? "cinematic wide angle" : "detailed close-up")}; intentional lighting, no lettering.").ToArray());
     public async Task<ImageResult> GenerateAsync(ImageGenerationRequest request, CancellationToken ct)
     {
         await Task.Delay(250, ct);

@@ -78,6 +78,19 @@ npm start --prefix src/frontend/imageflow-web
 
 默认数据目录为 `src/backend/ImageFlow.Api/data/`，包含 SQLite 数据库和 `images/` 文件。备份前停止 API，将数据库与图片一起保存。可通过 `Engine__DataDirectory` 指定绝对路径；相对路径以 API 内容根目录为基准。不要提交运行数据或密钥。
 
+## 导入作品集
+
+在「创建作品集」页的「导入作品集」区下载模板，或上传 UTF-8 JSON 文件（最多 1 MiB），例如：
+
+```json
+{
+  "theme": "海边水彩",
+  "prompts": ["港口日出，粉色倒影", "海雾中的岩石岬角，俯视构图"]
+}
+```
+
+填写非空主题（最多 2,000 字符）及 1–20 条非空提示词（每条最多 8,000 字符）。导入将内容保存为草稿并打开提示词管理页。可以编辑后按正常流程创建有限或持续任务。导入本身不调用模型，也不入队。工具可以把同一 JSON 直接提交到 `POST /api/v1/plans/import`。
+
 ## 工作区使用
 
 | 页面 | 路由 | 主要操作 |
@@ -107,6 +120,10 @@ npm start --prefix src/frontend/imageflow-web
 
 ## 配置真实图像服务
 
+仓库的 `appsettings.json` 提供可公开的默认模型、尺寸、质量、复杂度和限制。新安装以 Mock 启动。打开本机工作区的「设置 → 配置服务商」，选 OpenAI 或兼容网关并输入 API 密钥。兼容网关还需填写 HTTPS API 基础地址。保存后立即生效，启动或保存时均不试生成。
+
+界面输入的密钥保存在数据目录的加密凭据文件中，SQLite 仅保存凭据引用。Windows 使用 DPAPI 保护加密密钥，凭据目录只授权给运行服务的账户。备份需要保留整个数据目录。无法读取之前的凭据时，应用进入 Mock 模式，可重新配置服务商。已保存的服务商设置优先于文件默认值。也可以用下列环境变量和本地文件方式提供启动配置。
+
 ASP.NET Core 使用 `Engine__...` 环境变量。[.env.example](.env.example) 列出配置项，但程序**不会自动加载 `.env` 文件**。也可使用被 Git 忽略的 `src/backend/ImageFlow.Api/appsettings.Local.json`；环境变量和命令行覆盖该文件，本地配置不会复制到构建或发布输出。
 
 密钥保存在环境变量或安全的本地配置中，不要写入 Angular、提交文件、日志或 SQLite 设置。`Engine:CredentialEnvironmentVariable` 指定密钥变量名，默认 `OPENAI_API_KEY`，其值优先于本地 `Engine:ApiKey`。兼容服务使用独立且显式命名的密钥变量。
@@ -133,7 +150,9 @@ dotnet run --project src/backend/ImageFlow.Api --launch-profile http
 
 模型能力集中在 `ModelCatalog` 验证。当前适配器使用 Responses JSON Schema 规划和 Images API 生成 PNG，模型与升级说明见[模型升级文档](docs/model-upgrade.md)。质量为 `low`、`medium`、`high`、`xhigh`、`max`；2.6 复杂度为 `low`、`medium`、`high`，2.5 应选 `none`，请求中省略复杂度参数。尺寸为明确的 `WIDTHxHEIGHT`：边长是 16 的倍数且不超过 3840，宽高比不超过 3:1，总像素为 655,360–8,294,400。不支持 `auto` 或非 PNG 输出，也不为旧模型名称提供替换别名。
 
-服务商、密钥引用和允许能力属于服务端配置，修改后需重启。已有 SQLite 设置优先于启动图像默认值；`Engine__MaxConcurrency` 只初始化新数据库。启动不会试生成图片。
+非 Mock 模式下，可在「设置 → 提示词模型」为新方案切换模型。官方 OpenAI 选项包括 GPT-6 Luna、GPT-6.1 Terra/Sol、GPT-6.2 Sol/Astra 和 GPT-6.3 Astra，具体可用性取决于账户权限。保存后立即生效并持久化到 SQLite。若数据库中的选择不在当前服务商的允许列表中，则使用服务端配置的 `Engine:PromptModel`。兼容网关仅显示 `CompatibleCapabilities:PromptModels` 中声明支持 Responses JSON Schema 的型号。
+
+图像适配能力（如尺寸与格式）由服务端配置提供局部或安装默认值。服务商、兼容网关地址和可用模型清单可以在本地界面修改。「设置 → 使用配置默认值」会将当前生效的服务端默认模型、分辨率、质量、复杂度、并发和单图最大尝试次数填回表单，再由用户确认保存。费用预估需要单独审核。已保存的 SQLite 设置优先于启动默认值；并发启动值只初始化新数据库，未设置单图尝试次数时采用 `Engine__MaxAttempts`。单图最大尝试次数为 1–5，含首次请求，仅对新入队任务生效。启动不会试生成图片。
 
 ### 显式配置 OpenAI 兼容服务
 
@@ -163,6 +182,8 @@ dotnet run --project src/backend/ImageFlow.Api --launch-profile http
   }
 }
 ```
+
+首次运行读取上述配置作为网关初始值。之后可以在本机工作区打开「设置 → 编辑网关」，修改 HTTPS 基础地址、可用提示词模型及图像模型（每行一个 ID）。保存到 SQLite 后立即生效，重启后优先于本地文件。保存会继续使用服务端配置的网关密钥。有规划或图像请求进行中时，必须等请求完成后再保存。已有任务的端点和模型保持原样，兼容性不再满足的任务会停止并等待处理。
 
 只声明网关确实支持的选项。示例不代表已验证任何网关，`/models` 列出模型也不证明其参数兼容性。适配器要求 Responses JSON Schema 和 Images base64 PNG；仅在确实支持上述尺寸约束时启用 `CompatibleCapabilities:CustomDimensions`。2.5 复杂度声明为 `none`。提示词和对应凭据会发送到指定端点，自动重定向已禁用。切回 `Engine__Provider=Mock` 可恢复免费预览。
 
@@ -206,6 +227,7 @@ python scripts/test-provider.py --allow-paid
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | POST / GET | `/plans` | 规划提示词 / 列出方案 |
+| POST | `/plans/import` | 从 JSON 创建提示词草稿 |
 | GET | `/plans/{id}` | 查看持久化方案 |
 | PUT | `/prompts/{id}` | 编辑未入队提示词，`{"text":"..."}` |
 | POST / GET | `/jobs` | 创建 / 列出任务及尝试 |
@@ -218,6 +240,8 @@ python scripts/test-provider.py --allow-paid
 | POST | `/tasks/{id}/retry` | 核查后授权 `{attemptId,confirmed:true}`，任务仍暂停 |
 | GET | `/usage` | 图像尝试历史及原始测量用量 |
 | GET / PUT | `/settings` | 查询 / 保存并发、预估费用及图像配置 |
+| PUT | `/settings/provider` | 本机配置服务商及加密存储的 API 密钥 |
+| PUT | `/settings/gateway` | 本机更新兼容网关 HTTPS 地址和模型清单 |
 | GET | `/events` | SSE，每秒发送 `jobs` 快照，重连获取当前状态 |
 | POST | `/plans/bulk-delete`、`/jobs/bulk-delete`、`/images/bulk-delete` | 原子批量删除，`{"ids":["..."],"confirmed":true}` |
 | DELETE | `/plans/{id}?confirmed=true` | 删除方案及关联任务、图片和历史 |

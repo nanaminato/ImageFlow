@@ -9,7 +9,7 @@ public class OpenAiProvider(HttpClient http, EngineOptions options) : IPromptPla
     async Task<(JsonDocument, string?)> Send(Uri endpoint, string path, object body, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, path));
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.GetApiKey());
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Effective.GetApiKey());
         req.Content = JsonContent.Create(body);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(http.Timeout);
@@ -29,10 +29,11 @@ public class OpenAiProvider(HttpClient http, EngineOptions options) : IPromptPla
             catch (Exception e) when (e is JsonException or HttpRequestException or OperationCanceledException) { throw new ProviderFailure("Response interrupted or invalid; outcome unknown.", unknown: true, requestId: id); }
         }
     }
-    public async Task<string[]> PlanAsync(string theme, int count, CancellationToken ct)
+    public async Task<string[]> PlanAsync(string theme, int count, string model, CancellationToken ct)
     {
-        ModelCatalog.ValidatePlanner(options);
-        var (doc, _) = await Send(options.GetBaseUri(), "responses", new { model = options.PromptModel, input = $"Create {count} distinct detailed image prompts about: {theme}. Return a JSON object with a prompts array of strings, no other content.", text = new { format = new { type = "json_schema", name = "prompt_plan", strict = true, schema = new { type = "object", properties = new { prompts = new { type = "array", items = new { type = "string" } } }, required = new[] { "prompts" }, additionalProperties = false } } } }, ct);
+        var effective = options.Effective;
+        ModelCatalog.ValidatePlanner(effective, model);
+        var (doc, _) = await Send(effective.GetBaseUri(), "responses", new { model, input = $"Create {count} distinct detailed image prompts about: {theme}. Return a JSON object with a prompts array of strings, no other content.", text = new { format = new { type = "json_schema", name = "prompt_plan", strict = true, schema = new { type = "object", properties = new { prompts = new { type = "array", items = new { type = "string" } } }, required = new[] { "prompts" }, additionalProperties = false } } } }, ct);
         using (doc)
         {
             var text = string.Concat(doc.RootElement.GetProperty("output").EnumerateArray().Where(x => x.TryGetProperty("content", out _)).SelectMany(x => x.GetProperty("content").EnumerateArray()).Where(x => x.GetProperty("type").GetString() == "output_text").Select(x => x.GetProperty("text").GetString()));
@@ -44,7 +45,7 @@ public class OpenAiProvider(HttpClient http, EngineOptions options) : IPromptPla
     }
     public async Task<ImageResult> GenerateAsync(ImageGenerationRequest request, CancellationToken ct)
     {
-        ModelCatalog.ValidateImage(options, request);
+        ModelCatalog.ValidateImage(options.Effective, request);
         var body = new Dictionary<string, object> {
             ["model"] = request.Model, ["prompt"] = request.Prompt, ["n"] = 1, ["size"] = request.Size,
             ["quality"] = request.Quality, ["output_format"] = request.OutputFormat

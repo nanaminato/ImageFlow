@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import {
+  EngineDefaults,
   EngineSettings as Settings,
   SettingsInput,
 } from '../../../../core/models/generation.models';
@@ -20,7 +21,9 @@ export class EngineSettings {
   readonly busy = input(false);
   readonly save = output<SettingsInput>();
   concurrency = 2;
+  maxAttempts = 3;
   estimate = 0;
+  promptModel = '';
   model = '';
   size = '';
   quality = '';
@@ -60,27 +63,43 @@ export class EngineSettings {
       const settings = this.settings();
       if (settings && settings.revision !== this.revision) {
         this.revision = settings.revision;
-        this.concurrency = settings.maxConcurrency;
         this.estimate = settings.estimatedCostPerImageUsd;
-        this.model = settings.imageModel;
-        this.quality = settings.imageQuality;
-        this.complexity = settings.imageComplexity;
-        [this.width, this.height] = settings.imageSize.split('x').map(Number);
-        this.size = this.sizes.includes(settings.imageSize) ? settings.imageSize : 'custom';
+        this.fillSettings(settings);
       }
     });
   }
+  useDefaults() {
+    const defaults = this.settings()?.defaults;
+    if (defaults) this.fillSettings(defaults);
+  }
+
+  private fillSettings(settings: EngineDefaults) {
+    this.concurrency = settings.maxConcurrency;
+    this.maxAttempts = settings.maxAttempts ?? 3;
+    this.promptModel = settings.promptModel;
+    this.model = settings.imageModel;
+    this.quality = settings.imageQuality;
+    this.complexity = settings.imageComplexity;
+    [this.width, this.height] = settings.imageSize.split('x').map(Number);
+    this.size = this.sizes.includes(settings.imageSize) ? settings.imageSize : 'custom';
+  }
+
   submit() {
     if (
       this.dimensionsValid &&
       Number.isInteger(this.concurrency) &&
       this.concurrency >= 1 &&
       this.concurrency <= 8 &&
+      Number.isInteger(this.maxAttempts) &&
+      this.maxAttempts >= 1 &&
+      this.maxAttempts <= 5 &&
       Number.isFinite(this.estimate) &&
       this.estimate >= 0 &&
       this.estimate <= 1000
     )
       this.save.emit({ maxConcurrency: this.concurrency, estimatedCostPerImageUsd: this.estimate,
+        maxAttempts: this.maxAttempts !== (this.settings()?.maxAttempts ?? 3) ? this.maxAttempts : undefined,
+        promptModel: this.promptModel !== this.settings()?.promptModel ? this.promptModel : undefined,
         imageModel: this.model, imageSize: this.effectiveSize, imageQuality: this.quality, imageComplexity: this.complexity });
   }
 }

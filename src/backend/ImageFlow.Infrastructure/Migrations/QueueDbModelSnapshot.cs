@@ -252,6 +252,9 @@ namespace ImageFlow.Api.Migrations
                     b.Property<decimal>("EstimatedCostPerImageUsd")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("GatewayConfigurationJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ImageComplexity")
                         .HasColumnType("TEXT");
 
@@ -264,8 +267,20 @@ namespace ImageFlow.Api.Migrations
                     b.Property<string>("ImageSize")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("LocalCredentialId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MaxAttempts")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("MaxConcurrency")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PromptModel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderOverride")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Revision")
                         .HasColumnType("INTEGER");

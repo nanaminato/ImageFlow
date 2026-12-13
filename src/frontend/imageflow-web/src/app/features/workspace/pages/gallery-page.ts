@@ -14,7 +14,6 @@ import { WorkspaceViewState } from '../data-access/workspace-view-state';
   template: `
     <section class="hero page-heading">
       <div>
-        <span class="eyebrow">{{ 'Your images, organized' | t }}</span>
         <h1>{{ 'Collection library' | t }}</h1>
         <p>
           {{ 'Browse, search, and preview your images.' | t }}
@@ -22,16 +21,14 @@ import { WorkspaceViewState } from '../data-access/workspace-view-state';
       </div>
       <a class="page-action" routerLink="/create">+ {{ 'Create collection' | t }}</a>
     </section>
-    <div class="collection-download">
-      @if (selectedCollection(); as job) {
-        @if (job.tasks.some(hasImage)) {
+    @if (selectedCollection(); as job) {
+      @if (job.tasks.some(hasImage)) {
+        <div class="collection-download">
           <a class="page-action" [href]="'/api/v1/jobs/' + job.id + '/images.zip'" download>{{ 'Download collection ZIP' | t }}</a>
           <span class="hint">{{ 'Includes all currently saved images in this collection, regardless of search filters.' | t }}</span>
-        }
-      } @else {
-        <span class="hint">{{ 'Select a collection to download all its images.' | t }}</span>
+        </div>
       }
-    </div>
+    }
     <section class="panel management-filters" [attr.aria-label]="'Collection filters' | t">
       <label class="filter-field"
         >{{ 'Search images' | t }}<input type="search" [(ngModel)]="view.imageSearch"

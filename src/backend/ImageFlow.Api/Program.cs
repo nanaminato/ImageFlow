@@ -1,5 +1,8 @@
 using ImageFlow;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
     .AddEnvironmentVariables().AddCommandLine(args);
@@ -7,8 +10,10 @@ builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 builder.Services.AddSingleton<EngineOptions>(s =>
 {
-    var o = new EngineOptions(); s.GetRequiredService<IConfiguration>().GetSection("Engine").Bind(o);
-    o.Validate();
+    var o = new EngineOptions();
+    var engine = s.GetRequiredService<IConfiguration>().GetSection("Engine");
+    engine.Bind(o);
+    if (!engine.GetSection("CompatibleCapabilities").Exists()) o.CompatibleCapabilities = o.CompatibleDefaults;
     o.DataDirectory = Path.GetFullPath(o.DataDirectory, s.GetRequiredService<IWebHostEnvironment>().ContentRootPath);
     Directory.CreateDirectory(Path.Combine(o.DataDirectory, "images"));
     return o;
@@ -20,6 +25,15 @@ builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<TaskReviewService>();
 builder.Services.AddScoped<IRuntimeSettingsRepository, RuntimeSettingsRepository>();
 builder.Services.AddScoped<RuntimeSettingsService>();
+builder.Services.AddScoped<GatewaySettingsService>();
+builder.Services.AddSingleton<ILocalCredentialStore, ProtectedCredentialStore>();
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("ImageFlow");
+if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+builder.Services.AddOptions<KeyManagementOptions>().Configure<EngineOptions>((keyOptions, engine) =>
+{
+    var directory = ProtectedCredentialStore.PrivateDirectory(engine, "keys");
+    keyOptions.XmlRepository = new FileSystemXmlRepository(directory, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+});
 builder.Services.AddScoped<IWorkspaceMaintenance, WorkspaceMaintenance>();
 builder.Services.AddScoped<IItemMaintenance, ItemMaintenance>();
 builder.Services.AddSingleton<ImageStorage>();
@@ -27,8 +41,9 @@ builder.Services.AddDbContext<QueueDb>((s, x) => x.UseSqlite($"Data Source={Path
 builder.Services.AddSingleton<MockProvider>();
 builder.Services.AddHttpClient<OpenAiProvider>(c => c.Timeout = TimeSpan.FromMinutes(10))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-builder.Services.AddSingleton<IPromptPlanningProvider>(s => s.GetRequiredService<EngineOptions>().Provider == "Mock" ? s.GetRequiredService<MockProvider>() : s.GetRequiredService<OpenAiProvider>());
-builder.Services.AddSingleton<IImageGenerationProvider>(s => s.GetRequiredService<EngineOptions>().Provider == "Mock" ? s.GetRequiredService<MockProvider>() : s.GetRequiredService<OpenAiProvider>());
+builder.Services.AddSingleton<ProviderRouter>();
+builder.Services.AddSingleton<IPromptPlanningProvider>(s => s.GetRequiredService<ProviderRouter>());
+builder.Services.AddSingleton<IImageGenerationProvider>(s => s.GetRequiredService<ProviderRouter>());
 builder.Services.AddHostedService<QueueWorker>();
 builder.Services.AddHostedService<ImageCleanupWorker>();
 builder.Services.AddOpenApi();
@@ -41,6 +56,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<QueueDb>();
     await db.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<RuntimeSettingsService>().Initialize(CancellationToken.None);
+    await scope.ServiceProvider.GetRequiredService<GatewaySettingsService>().Load(CancellationToken.None);
     await QueueWorker.Recover(db, CancellationToken.None);
 }
 app.UseExceptionHandler();

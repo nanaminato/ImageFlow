@@ -9,12 +9,15 @@ import {
   ReviewInput,
   RetryInput,
   EngineSettings,
+  GatewayConfiguration,
+  ProviderSetup,
   SettingsInput,
   JobOptions,
   Job,
   JobAction,
   Plan,
   PlanInput,
+  PlanImportInput,
   Prompt,
 } from '../models/generation.models';
 
@@ -42,6 +45,9 @@ export class GenerationApi {
   plan(input: PlanInput) {
     return firstValueFrom(this.http.post<Plan>(`${this.base}/plans`, input));
   }
+  importPlan(input: PlanImportInput) {
+    return firstValueFrom(this.http.post<Plan>(`${this.base}/plans/import`, input));
+  }
   savePrompt(prompt: Prompt) {
     return firstValueFrom(
       this.http.put<Prompt>(`${this.base}/prompts/${prompt.id}`, { text: prompt.text }),
@@ -49,6 +55,12 @@ export class GenerationApi {
   }
   updateSettings(settings: SettingsInput) {
     return firstValueFrom(this.http.put<EngineSettings>(`${this.base}/settings`, settings));
+  }
+  configureProvider(setup: ProviderSetup) {
+    return firstValueFrom(this.http.put<EngineSettings>(`${this.base}/settings/provider`, setup));
+  }
+  updateGateway(gateway: GatewayConfiguration) {
+    return firstValueFrom(this.http.put<EngineSettings>(`${this.base}/settings/gateway`, gateway));
   }
   enqueue(planId: string, options: JobOptions = { mode: 'Finite' }) {
     return firstValueFrom(this.http.post<Job>(`${this.base}/jobs`, { planId, ...options }));

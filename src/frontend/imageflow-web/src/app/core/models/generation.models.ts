@@ -58,18 +58,37 @@ export interface ImageCapability {
   model: string; sizes: string[]; qualities: string[]; complexities: string[];
   formats: string[]; customDimensions: boolean;
 }
-export interface EngineSettings {
-  imageCapabilities?: ImageCapability[];
-  provider: string;
-  maxConcurrency: number;
+export interface EngineDefaults {
   promptModel: string;
   imageModel: string;
-  estimatedCostPerImageUsd: number;
-  revision: number;
-  estimateConfirmed: boolean;
   imageSize: string;
   imageQuality: string;
   imageComplexity: string;
+  maxConcurrency: number;
+  maxAttempts?: number;
+}
+
+export interface GatewayConfiguration {
+  baseUrl: string;
+  promptModels: string[];
+  imageModels: string[];
+}
+
+export interface ProviderSetup {
+  provider: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export interface EngineSettings extends EngineDefaults {
+  gateway?: GatewayConfiguration;
+  defaults?: EngineDefaults;
+  imageCapabilities?: ImageCapability[];
+  provider: string;
+  promptModels?: string[];
+  estimatedCostPerImageUsd: number;
+  revision: number;
+  estimateConfirmed: boolean;
   outputFormat: string;
 }
 export interface PlanInput {
@@ -77,7 +96,14 @@ export interface PlanInput {
   count: number;
 }
 
+export interface PlanImportInput {
+  theme: string;
+  prompts: string[];
+}
+
 export interface SettingsInput {
+  maxAttempts?: number;
+  promptModel?: string;
   imageModel?: string;
   imageSize?: string;
   imageQuality?: string;

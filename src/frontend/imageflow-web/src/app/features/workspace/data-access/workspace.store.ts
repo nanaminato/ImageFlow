@@ -14,12 +14,15 @@ import {
   ReviewInput,
   RetryInput,
   EngineSettings,
+  GatewayConfiguration,
+  ProviderSetup,
   SettingsInput,
   JobOptions,
   Job,
   JobAction,
   Plan,
   PlanInput,
+  PlanImportInput,
   Prompt,
   WorkspaceClearResult,
   ItemDeletionResult,
@@ -108,6 +111,22 @@ export const WorkspaceStore = signalStore(
         refreshing = false;
       }
     };
+    const storeNewPlan = (request: () => Promise<Plan>) =>
+      perform(async () => {
+        dataVersion++;
+        const plan = await request();
+        dataVersion++;
+        if (!destroyed) {
+          const plans = store.plans().filter(saved => saved.id !== plan.id);
+          patchState(store, { plans: [plan, ...plans], selectedPlanId: plan.id });
+        }
+      });
+    const updateSettings = (request: () => Promise<EngineSettings>) =>
+      perform(async () => {
+        const settings = await request();
+        if (!destroyed && settings.revision >= (store.settings()?.revision ?? -1))
+          patchState(store, { settings });
+      });
     return {
       dismissError() { patchState(store, { error: '' }); },
       async deleteItem(target: DeleteTarget): Promise<ItemDeletionResult | null> {
@@ -178,11 +197,10 @@ export const WorkspaceStore = signalStore(
         });
       },
       createPlan(input: PlanInput) {
-        return perform(async () => {
-          const plan = await api.plan(input);
-          if (!destroyed)
-            patchState(store, { plans: [plan, ...store.plans()], selectedPlanId: plan.id });
-        });
+        return storeNewPlan(() => api.plan(input));
+      },
+      importPlan(input: PlanImportInput) {
+        return storeNewPlan(() => api.importPlan(input));
       },
       savePrompt(prompt: Prompt) {
         return perform(async () => {
@@ -190,11 +208,13 @@ export const WorkspaceStore = signalStore(
         });
       },
       updateSettings(input: SettingsInput) {
-        return perform(async () => {
-          const settings = await api.updateSettings(input);
-          if (!destroyed && settings.revision >= (store.settings()?.revision ?? -1))
-            patchState(store, { settings });
-        });
+        return updateSettings(() => api.updateSettings(input));
+      },
+      configureProvider(input: ProviderSetup) {
+        return updateSettings(() => api.configureProvider(input));
+      },
+      updateGateway(input: GatewayConfiguration) {
+        return updateSettings(() => api.updateGateway(input));
       },
       enqueue(plan: Plan, options: JobOptions = { mode: 'Finite' }) {
         return perform(async () => {

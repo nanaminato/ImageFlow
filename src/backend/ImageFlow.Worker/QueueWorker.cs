@@ -52,7 +52,7 @@ public sealed class QueueWorker(IServiceScopeFactory scopes, QueueGate gate, Eng
             var now = DateTime.UtcNow;
             foreach (var job in jobs)
             {
-                if (!ModelCatalog.CanExecute(options, job))
+                if (!ModelCatalog.CanExecute(options.Effective, job))
                 {
                     JobLifecycle.Stop(job, "ProviderConfigurationChanged", true); continue;
                 }

@@ -1,19 +1,19 @@
 .image-lightbox-backdrop {
-  background: rgba(4, 13, 9, 0.9);
+  background: rgba(8, 13, 24, 0.88);
   backdrop-filter: blur(5px);
 }
 .image-lightbox-panel {
   --mat-dialog-container-shape: 12px;
-  --mat-dialog-container-color: #101a16;
-  --mat-sys-on-surface: #edf5ef;
-  --mat-sys-primary: #a6dfc5;
-  --mat-sys-on-surface-variant: #bdd0c3;
+  --mat-dialog-container-color: #171d28;
+  --mat-sys-on-surface: #edf2fa;
+  --mat-sys-primary: #a7d3ff;
+  --mat-sys-on-surface-variant: #bdc9da;
 }
 .image-lightbox-panel .mat-mdc-dialog-surface {
   padding: 0;
   overflow: hidden;
-  color: #edf5ef;
-  background: #101a16;
+  color: #edf2fa;
+  background: #171d28;
 }
 app-image-lightbox {
   height: 100%;
@@ -41,7 +41,7 @@ app-image-lightbox {
   font-weight: 500;
 }
 .lightbox-counter {
-  color: #b4c9bb;
+  color: #b4c2d6;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -51,10 +51,10 @@ app-image-lightbox {
   gap: 4px;
 }
 .lightbox-actions .mat-mdc-button {
-  --mat-button-text-label-text-color: #d9e8de;
+  --mat-button-text-label-text-color: #d9e4f3;
 }
 .lightbox-actions a {
-  color: #d9e8de;
+  color: #d9e4f3;
 }
 .lightbox-stage {
   display: grid;
@@ -70,7 +70,7 @@ app-image-lightbox {
 }
 .lightbox-stage .mat-mdc-icon-button,
 .lightbox-close {
-  color: #edf5ef;
+  color: #edf2fa;
 }
 .lightbox-stage button:disabled {
   opacity: 0.25;

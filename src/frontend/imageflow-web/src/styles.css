@@ -4,7 +4,7 @@
 @import './app/shared/styles/image-lightbox.css';
 
 html {
-  --if-font: Inter, 'Segoe UI', Arial, sans-serif;
+  --if-font: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   --mat-sys-body-large-font: var(--if-font);
   --mat-sys-body-medium-font: var(--if-font);
   --mat-sys-body-small-font: var(--if-font);
@@ -20,27 +20,32 @@ html {
   --mat-sys-title-large-font: var(--if-font);
   --mat-sys-title-medium-font: var(--if-font);
   --mat-sys-title-small-font: var(--if-font);
-  --mat-sys-primary: #0f6b58;
+  --mat-sys-primary: var(--if-brand);
   --mat-sys-on-primary: #ffffff;
-  --mat-sys-primary-container: #d8efe7;
-  --mat-sys-on-primary-container: #063b30;
-  --mat-sys-primary-fixed: #d8efe7;
-  --mat-sys-primary-fixed-dim: #a9dccd;
-  --mat-sys-on-primary-fixed: #063b30;
-  --mat-sys-on-primary-fixed-variant: #0b5546;
-  --mat-sys-secondary: #50625c;
+  --mat-sys-primary-container: #deecf9;
+  --mat-sys-on-primary-container: #003b6c;
+  --mat-sys-primary-fixed: #deecf9;
+  --mat-sys-primary-fixed-dim: #b6d7f3;
+  --mat-sys-on-primary-fixed: #003b6c;
+  --mat-sys-on-primary-fixed-variant: var(--if-brand-strong);
+  --mat-sys-secondary: #475569;
   --mat-sys-on-secondary: #ffffff;
-  --mat-sys-secondary-container: #e2ece8;
-  --mat-sys-on-secondary-container: #14251f;
+  --mat-sys-secondary-container: #e8edf5;
+  --mat-sys-on-secondary-container: #202b3c;
   --mat-sys-surface: #ffffff;
-  --mat-sys-surface-container: #f1f5f4;
-  --mat-sys-surface-container-low: #f7faf9;
-  --mat-sys-surface-container-high: #eaf0ee;
-  --mat-sys-surface-container-highest: #e2eae7;
-  --mat-sys-on-surface: #172420;
-  --mat-sys-on-surface-variant: #5c6b66;
-  --mat-sys-outline: #8a9a94;
-  --mat-sys-outline-variant: #d7e1dd;
+  --mat-sys-surface-container: #f1f3f6;
+  --mat-sys-surface-container-low: #f7f8fa;
+  --mat-sys-surface-container-high: #eaeef3;
+  --mat-sys-surface-container-highest: #e3e8ef;
+  --mat-sys-on-surface: var(--if-ink);
+  --mat-sys-on-surface-variant: var(--if-muted);
+  --mat-sys-outline: #777d86;
+  --mat-sys-outline-variant: var(--if-line);
+  --mat-button-filled-container-shape: 4px;
+  --mat-button-outlined-container-shape: 4px;
+  --mat-button-text-container-shape: 4px;
+  --mat-form-field-outlined-container-shape: 4px;
+  --mat-dialog-container-shape: 12px;
   color-scheme: light;
 }
 

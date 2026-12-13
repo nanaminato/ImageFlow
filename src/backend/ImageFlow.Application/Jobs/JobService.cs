@@ -21,8 +21,9 @@ public sealed class JobService(IGenerationRepository repository, QueueGate gate,
                 (budgetUsd is { } budget && (decimal.Round(budget, 6) != budget || current.EstimatedCostPerImageUsd <= 0));
             if (invalidMode || invalidContinuousLimits || invalidFiniteCount || invalidBudget)
                 return new(Failure: FailureKind.InvalidInput, Message: "Continuous mode requires 1–1000 images, a positive USD estimate limit and a positive configured per-image estimate (up to six decimal places). Finite image count equals its plan size.");
-            var execution = RuntimeSettingsService.Execution(current, options);
-            try { ModelCatalog.ValidateImage(options, execution); }
+            var effective = options.Effective;
+            var execution = RuntimeSettingsService.Execution(current, effective);
+            try { ModelCatalog.ValidateImage(effective, execution); }
             catch (InvalidOperationException) { return new(Failure: FailureKind.InvalidInput, Message: "Saved generation settings are unavailable for this provider. Review Engine settings."); }
             var job = new Job
             {
@@ -31,17 +32,17 @@ public sealed class JobService(IGenerationRepository repository, QueueGate gate,
                 MaxImages = mode == "Finite" ? plan.Prompts.Count : maxImages!.Value,
                 BudgetUsd = budgetUsd,
                 EstimatedCostPerImageUsd = current.EstimatedCostPerImageUsd,
-                Provider = options.Provider,
+                Provider = execution.Provider,
                 Model = execution.Model,
                 ImageSize = execution.Size,
-                ProviderProfile = options.ProviderProfile,
-                Endpoint = options.GetBaseUri().AbsoluteUri,
-                CredentialReference = options.CredentialEnvironmentVariable,
-                AdapterVersion = ModelCatalog.AdapterVersion,
+                ProviderProfile = execution.ProviderProfile,
+                Endpoint = execution.Endpoint,
+                CredentialReference = execution.CredentialReference,
+                AdapterVersion = execution.AdapterVersion,
                 ImageQuality = execution.Quality,
                 ImageComplexity = execution.Complexity,
                 OutputFormat = execution.OutputFormat,
-                AttemptLimit = options.MaxAttempts
+                AttemptLimit = current.MaxAttempts
             };
             if (mode == "Finite")
                 job.Tasks = plan.Prompts.Select(x => new GenerationTask { JobId = job.Id, PromptId = x.Id, PromptText = x.Text }).ToList();
@@ -59,7 +60,7 @@ public sealed class JobService(IGenerationRepository repository, QueueGate gate,
         {
             var job = await repository.GetJob(id, ct);
             if (job == null) return new(Failure: FailureKind.NotFound);
-            if (action == "resume" && !ModelCatalog.CanExecute(options, job))
+            if (action == "resume" && !ModelCatalog.CanExecute(options.Effective, job))
                 return new(Failure: FailureKind.Conflict, Message: "The persisted execution configuration is unavailable. Create a new plan/job explicitly; existing requests will not be remapped.");
             if (action == "resume" && job.Tasks.Any(t => t.Status is "Unknown" or "Paused"))
                 return new(Failure: FailureKind.Conflict, Message: "Resolve Unknown tasks and explicitly authorize reviewed retries before resuming.");

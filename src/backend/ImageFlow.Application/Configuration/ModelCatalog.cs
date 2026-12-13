@@ -21,10 +21,14 @@ public static class ModelCatalog
     public const string AdapterVersion = "images-png-v2";
     public const string DefaultPromptModel = "gpt-6-luna";
     public const string DefaultImageModel = "gpt-image-2.6-flare";
-    // Reviewed 2026-11-21: official model pages and image-generation guide (see docs/model-upgrade.md).
     public static IReadOnlyList<PlanningCapability> OfficialPlanners { get; } = Array.AsReadOnly(new[]
     {
-        new PlanningCapability("gpt-6-luna", true, null)
+        new PlanningCapability(DefaultPromptModel, true, null),
+        new PlanningCapability("gpt-6.1-terra", true, null),
+        new PlanningCapability("gpt-6.1-sol", true, null),
+        new PlanningCapability("gpt-6.2-sol", true, null),
+        new PlanningCapability("gpt-6.2-astra", true, null),
+        new PlanningCapability("gpt-6.3-astra", true, null)
     });
     public static IReadOnlyList<ImageCapability> OfficialImages { get; } = Array.AsReadOnly(new[]
     {
@@ -45,13 +49,20 @@ public static class ModelCatalog
             model.StartsWith("gpt-image-2.5-") ? c.Complexities.Where(x => x == "none").ToArray() : c.Complexities.Where(x => x != "none").ToArray(), c.Formats, null, c.CustomDimensions)).ToArray();
     }
 
-    public static void ValidatePlanner(EngineOptions options)
+    public static string[] AvailablePromptModels(EngineOptions options) => options.Provider switch
     {
-        var capability = OfficialPlanners.SingleOrDefault(x => x.Model == options.PromptModel);
-        var supported = options.Provider == "OpenAI"
-            ? capability is { StructuredOutput: true } && !(capability.ShutdownDate <= DateOnly.FromDateTime(DateTime.UtcNow))
-            : options.CompatibleCapabilities.PromptModels.Contains(options.PromptModel);
-        if (!supported) throw new InvalidOperationException("Prompt model is not declared for the Responses structured-output adapter.");
+        "OpenAI" => OfficialPlanners
+            .Where(x => x.StructuredOutput && !(x.ShutdownDate <= DateOnly.FromDateTime(DateTime.UtcNow)))
+            .Select(x => x.Model).ToArray(),
+        "OpenAICompatible" => options.CompatibleCapabilities.PromptModels
+            .Where(model => !string.IsNullOrWhiteSpace(model)).Distinct().ToArray(),
+        _ => []
+    };
+
+    public static void ValidatePlanner(EngineOptions options, string model)
+    {
+        if (!AvailablePromptModels(options).Contains(model))
+            throw new InvalidOperationException("Prompt model is not declared for the Responses structured-output adapter.");
     }
 
     public static void ValidateImage(EngineOptions options, ImageGenerationRequest request)

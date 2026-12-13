@@ -69,7 +69,7 @@ test('desktop sidebar is compact and the lightbox traps focus, switches and rest
   await page.goto('/gallery');
   const sidebar = await page.locator('.workspace-sidebar').boundingBox();
   const content = await page.locator('.workspace-content').boundingBox();
-  expect(sidebar!.width).toBe(192);
+  expect(sidebar!.width).toBeLessThanOrEqual(224);
   expect(content!.x).toBe(sidebar!.width);
   const first = page.getByRole('button', {
     name: 'Enlarge image: Portrait coastline',

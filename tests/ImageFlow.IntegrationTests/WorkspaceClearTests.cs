@@ -11,7 +11,7 @@ public class WorkspaceClearTests
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public async Task<string[]> PlanAsync(string theme, int count, CancellationToken ct)
+        public async Task<string[]> PlanAsync(string theme, int count, string model, CancellationToken ct)
         {
             Started.TrySetResult();
             await Release.Task.WaitAsync(ct);

@@ -7,13 +7,17 @@ Official defaults are `gpt-6-luna` for Responses structured prompt planning and 
 - [Image generation](https://developers.openai.com/api/docs/guides/image-generation): size, quality and complexity settings.
 - [Images API contract](https://developers.openai.com/api/reference/resources/images/methods/generate): base64 output and raw usage.
 
+## Prompt planning models
+
+The [OpenAI model catalog](https://developers.openai.com/api/docs/models) lists Responses structured-output support for GPT-6 Luna, GPT-6.1 Terra/Sol, GPT-6.2 Sol/Astra, and GPT-6.3 Astra. The settings API exposes the current provider's options as `promptModels` and accepts an optional `promptModel` on update. Existing databases inherit the configured planning default until a supported selection is saved. An unavailable saved selection uses that configured default. Planning model selection affects subsequent plans.
+
 ## Configuration
 
 `EngineOptions` binds configuration; `ModelCatalog` declares supported adapter capabilities. Add new models deliberately with contract tests. There is no universal model-option assumption, discovery-based trust or paid startup probe. Official output is intentionally restricted to PNG, with explicit size/quality/complexity. SVG/GIF, edits, streaming partial images and URL downloads are outside this adapter.
 
 Compatible gateways require an explicit profile ID, HTTPS endpoint, separate credential environment-variable reference and declared model/size/quality/complexity/format sets. This declaration is the operator's assertion of a verified contract, not a remote capability check. Official retirement dates do not automatically apply to independent gateways. For 2.5, explicitly declare complexity `none`; the adapter then omits that unsupported parameter. 2.6 retains its low/medium/high complexity settings. Other contract differences require a separate adapter.
 
-Old local configuration is not rewritten or accepted through aliases. The ignored `appsettings.Local.json` can override repository defaults: review it before restarting. Update official model IDs, or explicitly declare a verified gateway profile. Changing the official defaults does not prove that the currently configured third-party gateway supports Luna or 2.6. Credentials remain environment/secure-local configuration only.
+Old local configuration is not rewritten or accepted through aliases. The ignored `appsettings.Local.json` can override repository defaults: review it before restarting. Update official model IDs, or explicitly declare a verified gateway profile. The local Settings gateway editor can save the base URL and prompt/image model IDs as a SQLite override of startup defaults. This change applies to subsequent requests and leaves job snapshots intact. Credential references and image parameter capabilities remain server configured. Changing the official defaults does not prove that the currently configured third-party gateway supports Luna or 2.6. Credentials remain environment/secure-local configuration only.
 
 ## Persisted execution
 

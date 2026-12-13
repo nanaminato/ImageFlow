@@ -19,18 +19,19 @@ public class ExecutionProfileTests
         ["Engine:ImageComplexity"] = "high", ["Engine:OutputFormat"] = "png", ["Engine:MaxAttempts"] = "3"
     };
 
-    sealed class InterceptedApi(string? imageResponse = null) : HttpMessageHandler
+    sealed class InterceptedApi(string? imageResponse = null, Uri? endpoint = null, string credential = "test-only") : HttpMessageHandler
     {
         public ConcurrentQueue<string> Images { get; } = new();
         public ConcurrentQueue<string> Plans { get; } = new();
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             // No socket is opened, even if the supplied URI is wrong.
-            Assert.Equal("api.openai.com", request.RequestUri!.Host);
-            Assert.Equal("test-only", request.Headers.Authorization!.Parameter);
+            var baseUri = endpoint ?? new Uri("https://api.openai.com/v1/");
+            Assert.Equal(baseUri.Host, request.RequestUri!.Host);
+            Assert.Equal(credential, request.Headers.Authorization!.Parameter);
             var body = await request.Content!.ReadAsStringAsync(ct);
             string response;
-            if (request.RequestUri.AbsolutePath == "/v1/responses")
+            if (request.RequestUri == new Uri(baseUri, "responses"))
             {
                 Plans.Enqueue(body);
                 response = JsonSerializer.Serialize(new { output = new[] { new { content = new[] {
@@ -39,7 +40,7 @@ public class ExecutionProfileTests
             }
             else
             {
-                Assert.Equal("/v1/images/generations", request.RequestUri.AbsolutePath);
+                Assert.Equal(new Uri(baseUri, "images/generations"), request.RequestUri);
                 Images.Enqueue(body); response = imageResponse ?? PngFixture.Response;
             }
             var result = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response, Encoding.UTF8, "application/json") };
@@ -76,18 +77,23 @@ public class ExecutionProfileTests
             using var client = app.CreateClient();
             var before = await Enqueue(client); id = before.Id;
             var response = await client.PutAsJsonAsync("/api/v1/settings", new SettingsUpdate(3, 0.02m,
-                "gpt-image-2.5-flare", "1536x864", "xhigh", "none"));
+                "gpt-image-2.5-flare", "1536x864", "xhigh", "none", MaxAttempts: 5));
             response.EnsureSuccessStatusCode();
             var view = (await response.Content.ReadFromJsonAsync<SettingsView>())!;
             Assert.True(view.EstimateConfirmed);
+            Assert.Equal(5, view.MaxAttempts);
+            Assert.Equal(3, view.Defaults!.MaxAttempts);
+            Assert.Equal(ModelCatalog.DefaultImageModel, view.Defaults.ImageModel);
             Assert.Contains(view.ImageCapabilities!, x => x.Model == "gpt-image-2.5-sunburst");
             var after = await Enqueue(client);
             Assert.Equal("gpt-image-2.5-flare", after.Model);
             Assert.Equal("1536x864", after.ImageSize);
             Assert.Equal("none", after.ImageComplexity);
+            Assert.Equal(5, after.AttemptLimit);
             var old = (await client.GetFromJsonAsync<Job>($"/api/v1/jobs/{id}"))!;
             Assert.Equal(ModelCatalog.DefaultImageModel, old.Model);
             Assert.Equal("1024x1024", old.ImageSize);
+            Assert.Equal(3, old.AttemptLimit);
         }
         await using var restarted = new AppFactory { Worker = false, ExistingPath = path, Overrides = Configuration() };
         using var c = restarted.CreateClient();
@@ -95,6 +101,9 @@ public class ExecutionProfileTests
         Assert.Equal("gpt-image-2.5-flare", restored.ImageModel);
         Assert.Equal("1536x864", restored.ImageSize);
         Assert.Equal("xhigh", restored.ImageQuality);
+        Assert.Equal(5, restored.MaxAttempts);
+        using var invalid = await c.PutAsJsonAsync("/api/v1/settings", new SettingsUpdate(7, 0, MaxAttempts: 6));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [Theory]
@@ -112,6 +121,200 @@ public class ExecutionProfileTests
         Assert.Equal(2, view.MaxConcurrency);
         Assert.Equal(ModelCatalog.DefaultImageModel, view.ImageModel);
         Assert.Equal(1, view.Revision);
+    }
+
+    [Fact]
+    public async Task ImportedPromptsCanBeQueuedWithoutCallingThePlanningProvider()
+    {
+        var handler = new InterceptedApi();
+        await using var app = new AppFactory { Worker = false, Overrides = Configuration(), ApiHandler = handler };
+        using var client = app.CreateClient();
+
+        using var invalid = await client.PostAsJsonAsync("/api/v1/plans/import",
+            new PlanImportRequest("Imported collection", ["Valid first prompt", null]));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<Plan[]>("/api/v1/plans"))!);
+
+        using var response = await client.PostAsJsonAsync("/api/v1/plans/import",
+            new PlanImportRequest("  Imported collection  ", ["First imported prompt", "Second imported prompt"]));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var draft = (await response.Content.ReadFromJsonAsync<Plan>())!;
+        var persisted = (await client.GetFromJsonAsync<Plan>(response.Headers.Location))!;
+        Assert.Equal("Imported collection", persisted.Theme);
+        Assert.Equal(draft.Id, persisted.Id);
+        Assert.Equal(2, persisted.Prompts.Count);
+        Assert.Empty((await client.GetFromJsonAsync<Job[]>("/api/v1/jobs"))!);
+
+        var edited = persisted.Prompts.Single(prompt => prompt.Text == "First imported prompt");
+        using var edit = await client.PutAsJsonAsync($"/api/v1/prompts/{edited.Id}", new EditPrompt("Edited import"));
+        edit.EnsureSuccessStatusCode();
+        using var queued = await client.PostAsJsonAsync("/api/v1/jobs", new JobRequest(draft.Id));
+        queued.EnsureSuccessStatusCode();
+        var job = (await queued.Content.ReadFromJsonAsync<Job>())!;
+        Assert.Equal(new[] { "Edited import", "Second imported prompt" }, job.Tasks.Select(task => task.PromptText).Order());
+        Assert.Empty(handler.Plans);
+        Assert.Empty(handler.Images);
+    }
+
+    [Fact]
+    public async Task CleanInstallationCanEnableGatewayWithProtectedLocalCredentials()
+    {
+        const string key = "placeholder-key-for-isolated-test";
+        var endpoint = new Uri("https://setup.example/gateway/v1/");
+        var handler = new InterceptedApi(endpoint: endpoint, credential: key);
+        string path;
+
+        await using (var app = new AppFactory { Worker = false, ApiHandler = handler })
+        {
+            path = app.DataPath;
+            using var client = app.CreateClient();
+            Assert.Equal("Mock", (await client.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!.Provider);
+            using var scope = app.Services.CreateScope();
+            var gateway = scope.ServiceProvider.GetRequiredService<GatewaySettingsService>();
+            var runtime = scope.ServiceProvider.GetRequiredService<RuntimeSettingsService>();
+            Assert.Equal(FailureKind.InvalidInput, (await gateway.Configure(
+                new("OpenAICompatible", endpoint.AbsoluteUri, null), runtime, CancellationToken.None)).Failure);
+
+            var result = await gateway.Configure(new("OpenAICompatible", endpoint.AbsoluteUri, key), runtime, CancellationToken.None);
+            var configured = Assert.IsType<SettingsView>(result.Value);
+            Assert.Equal("OpenAICompatible", configured.Provider);
+            Assert.Contains("gpt-6.1-terra", configured.PromptModels!);
+            Assert.Equal(endpoint.AbsoluteUri, configured.Gateway!.BaseUrl);
+            Assert.DoesNotContain(key, await client.GetStringAsync("/api/v1/settings"));
+            var db = scope.ServiceProvider.GetRequiredService<QueueDb>();
+            var persisted = await db.RuntimeSettings.SingleAsync();
+            Assert.NotNull(persisted.LocalCredentialId);
+            Assert.DoesNotContain(key, JsonSerializer.Serialize(persisted));
+            var protectedFile = Assert.Single(Directory.GetFiles(Path.Combine(path, "secrets", "credentials")));
+            Assert.DoesNotContain(key, await File.ReadAllTextAsync(protectedFile));
+            Assert.Empty(handler.Plans);
+            await Enqueue(client);
+        }
+
+        await using var restarted = new AppFactory { Worker = false, ExistingPath = path, ApiHandler = handler };
+        using var afterRestart = restarted.CreateClient();
+        var restored = (await afterRestart.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+        Assert.Equal("OpenAICompatible", restored.Provider);
+        Assert.Equal(endpoint.AbsoluteUri, restored.Gateway!.BaseUrl);
+        await Enqueue(afterRestart);
+        Assert.Equal(2, handler.Plans.Count);
+        Assert.Empty(handler.Images);
+    }
+
+    [Fact]
+    public async Task GatewayOverridePersistsAndExistingJobsRetainTheirExecutionProfile()
+    {
+        var configuration = Configuration();
+        configuration["Engine:Provider"] = "OpenAICompatible";
+        configuration["Engine:BaseUrl"] = "https://original.example/v1";
+        configuration["Engine:CompatibleCapabilities:PromptModels:0"] = ModelCatalog.DefaultPromptModel;
+        configuration["Engine:CompatibleCapabilities:ImageModels:0"] = ModelCatalog.DefaultImageModel;
+        configuration["Engine:CompatibleCapabilities:Sizes:0"] = "1024x1024";
+        configuration["Engine:CompatibleCapabilities:Qualities:0"] = "medium";
+        configuration["Engine:CompatibleCapabilities:Complexities:0"] = "high";
+        configuration["Engine:CompatibleCapabilities:Formats:0"] = "png";
+        var gateway = new GatewayConfiguration("https://updated.example/native/v1",
+            ["gpt-6.1-terra"], ["gateway-image"]);
+        var handler = new InterceptedApi(endpoint: new Uri(gateway.BaseUrl + "/"));
+        string path;
+        Guid oldJob;
+
+        await using (var app = new AppFactory { Worker = false, Overrides = configuration, ApiHandler = handler })
+        {
+            path = app.DataPath;
+            using var client = app.CreateClient();
+            var initial = (await client.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+            Assert.Equal("https://original.example/v1/", initial.Gateway!.BaseUrl);
+            using var draft = await client.PostAsJsonAsync("/api/v1/plans/import",
+                new PlanImportRequest("Old collection", ["Old prompt"]));
+            draft.EnsureSuccessStatusCode();
+            var plan = (await draft.Content.ReadFromJsonAsync<Plan>())!;
+            using var queued = await client.PostAsJsonAsync("/api/v1/jobs", new JobRequest(plan.Id));
+            queued.EnsureSuccessStatusCode();
+            oldJob = (await queued.Content.ReadFromJsonAsync<Job>())!.Id;
+
+            using var remoteRequest = new HttpRequestMessage(HttpMethod.Put, "/api/v1/settings/gateway")
+                { Content = JsonContent.Create(gateway) };
+            remoteRequest.Headers.Add("Origin", "https://untrusted.example");
+            using var forbidden = await client.SendAsync(remoteRequest);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+            using var scope = app.Services.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<GatewaySettingsService>();
+            var gate = scope.ServiceProvider.GetRequiredService<QueueGate>();
+            gate.ActivePlanningRequests++;
+            Assert.Equal(FailureKind.Conflict, (await service.Update(gateway, CancellationToken.None)).Failure);
+            gate.ActivePlanningRequests--;
+            Assert.Equal(FailureKind.InvalidInput, (await service.Update(gateway with
+                { BaseUrl = "https://name:secret@updated.example/v1" }, CancellationToken.None)).Failure);
+            Assert.NotNull((await service.Update(gateway, CancellationToken.None)).Value);
+
+            var changed = (await client.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+            Assert.Equal("gpt-6.1-terra", changed.PromptModel);
+            Assert.Equal("gateway-image", changed.ImageModel);
+            var next = await Enqueue(client);
+            Assert.Equal("https://updated.example/native/v1/", next.Endpoint);
+            Assert.Equal("gateway-image", next.Model);
+        }
+
+        await using var restarted = new AppFactory { Worker = false, ExistingPath = path, Overrides = configuration, ApiHandler = handler };
+        using var restoredClient = restarted.CreateClient();
+        var restored = (await restoredClient.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+        Assert.Equal("https://updated.example/native/v1/", restored.Gateway!.BaseUrl);
+        Assert.Equal(gateway.PromptModels, restored.PromptModels);
+        var original = (await restoredClient.GetFromJsonAsync<Job>($"/api/v1/jobs/{oldJob}"))!;
+        Assert.Equal("https://original.example/v1/", original.Endpoint);
+        Assert.Equal(ModelCatalog.DefaultImageModel, original.Model);
+        await Enqueue(restoredClient);
+        Assert.Equal(2, handler.Plans.Count);
+        Assert.All(handler.Plans, request =>
+        {
+            using var body = JsonDocument.Parse(request);
+            Assert.Equal("gpt-6.1-terra", body.RootElement.GetProperty("model").GetString());
+        });
+        Assert.Empty(handler.Images);
+    }
+
+    [Fact]
+    public async Task SelectedPromptModelPersistsAndIsUsedForNewPlanningRequests()
+    {
+        const string selected = "gpt-6.1-terra";
+        var handler = new InterceptedApi();
+        string path;
+        await using (var app = new AppFactory { Worker = false, Overrides = Configuration(), ApiHandler = handler })
+        {
+            path = app.DataPath;
+            using var client = app.CreateClient();
+            var initial = (await client.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+            Assert.Equal(ModelCatalog.DefaultPromptModel, initial.PromptModel);
+            Assert.Contains(selected, initial.PromptModels!);
+            Assert.Contains("gpt-6.3-astra", initial.PromptModels!);
+
+            using var invalid = await client.PutAsJsonAsync("/api/v1/settings",
+                new SettingsUpdate(7, 0, PromptModel: "undeclared-planner"));
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            Assert.Equal(initial.Revision, (await client.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!.Revision);
+
+            using var saved = await client.PutAsJsonAsync("/api/v1/settings", new SettingsUpdate(2, 0, PromptModel: selected));
+            saved.EnsureSuccessStatusCode();
+            using var otherSettings = await client.PutAsJsonAsync("/api/v1/settings", new SettingsUpdate(3, 0));
+            otherSettings.EnsureSuccessStatusCode();
+            var job = await Enqueue(client);
+            Assert.Equal(initial.ImageModel, job.Model);
+        }
+
+        await using var restarted = new AppFactory { Worker = false, ExistingPath = path, Overrides = Configuration(), ApiHandler = handler };
+        using var afterRestart = restarted.CreateClient();
+        var restored = (await afterRestart.GetFromJsonAsync<SettingsView>("/api/v1/settings"))!;
+        Assert.Equal(selected, restored.PromptModel);
+        await Enqueue(afterRestart);
+        Assert.Equal(2, handler.Plans.Count);
+        Assert.All(handler.Plans, request =>
+        {
+            using var body = JsonDocument.Parse(request);
+            Assert.Equal(selected, body.RootElement.GetProperty("model").GetString());
+        });
+        Assert.Empty(handler.Images);
     }
 
     [Fact]

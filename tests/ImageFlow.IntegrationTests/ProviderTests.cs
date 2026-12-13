@@ -22,8 +22,8 @@ public class ProviderTests
             return Json("""{"output":[{"content":[{"type":"output_text","text":"{\"prompts\":[\"One\",\"Two\"]}"}]}]}""");
         }));
         var provider = new OpenAiProvider(http, Official());
-        Assert.Equal(new[] { "One", "Two" }, await provider.PlanAsync("theme", 2, CancellationToken.None));
-        await Assert.ThrowsAsync<ProviderFailure>(() => provider.PlanAsync("theme", 3, CancellationToken.None));
+        Assert.Equal(new[] { "One", "Two" }, await provider.PlanAsync("theme", 2, ModelCatalog.DefaultPromptModel, CancellationToken.None));
+        await Assert.ThrowsAsync<ProviderFailure>(() => provider.PlanAsync("theme", 3, ModelCatalog.DefaultPromptModel, CancellationToken.None));
     }
     [Fact]
     public async Task OpenAiImageReturnsBytesUsageAndRequestId()

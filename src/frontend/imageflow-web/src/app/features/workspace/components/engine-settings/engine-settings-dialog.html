@@ -28,7 +28,92 @@
         | t
     }}
   </p>
-  <app-engine-settings [settings]="store.settings()" [busy]="store.busy()" (save)="save($event)" />
+  @if (editingProvider()) {
+    <form #providerForm="ngForm" (ngSubmit)="saveProvider()">
+      <h3>{{ 'Configure provider' | t }}</h3>
+      <div class="settings-fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'Provider' | t }}</mat-label>
+          <select matNativeControl name="provider" [(ngModel)]="provider" required>
+            <option value="Mock">Mock</option>
+            <option value="OpenAI">OpenAI</option>
+            <option value="OpenAICompatible">{{ 'Compatible gateway' | t }}</option>
+          </select>
+        </mat-form-field>
+        @if (provider === 'OpenAICompatible') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'Gateway base URL' | t }}</mat-label>
+            <input matInput type="url" name="providerUrl" [(ngModel)]="providerUrl" required maxlength="2048" />
+            <mat-hint>{{ 'Use the HTTPS API base URL, including its version path if required.' | t }}</mat-hint>
+          </mat-form-field>
+        }
+        @if (provider !== 'Mock') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'API key' | t }}</mat-label>
+            <input matInput type="password" name="providerKey" [(ngModel)]="providerKey" autocomplete="new-password"
+              maxlength="4096" [required]="provider !== store.settings()?.provider ||
+                (provider === 'OpenAICompatible' && providerAddressChanged())" />
+            <mat-hint>{{ 'Leave blank to keep the key for the current provider and address.' | t }}</mat-hint>
+          </mat-form-field>
+        }
+      </div>
+      <p class="hint">{{ 'Changing the provider or key can require queued jobs to be reviewed.' | t }}</p>
+      <div class="settings-actions">
+        <button mat-button type="button" [disabled]="store.busy()" (click)="closeProvider()">{{ 'Back' | t }}</button>
+        <button mat-flat-button [disabled]="store.busy() || providerForm.invalid">{{ 'Save provider' | t }}</button>
+      </div>
+    </form>
+  } @else if (editingGateway()) {
+    <form #gatewayForm="ngForm" (ngSubmit)="saveGateway()">
+      <h3>{{ 'Compatible gateway' | t }}</h3>
+      <p class="hint">{{ 'New requests use this address with the configured gateway credential. Existing jobs keep their original endpoint and model.' | t }}</p>
+      <div class="settings-fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'Gateway base URL' | t }}</mat-label>
+          <input matInput type="url" name="gatewayUrl" [(ngModel)]="gatewayUrl" required maxlength="2048" />
+          <mat-hint>{{ 'Use the HTTPS API base URL, including its version path if required.' | t }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'Allowed prompt models' | t }}</mat-label>
+          <textarea matInput name="gatewayPromptModels" [(ngModel)]="gatewayPromptModels" rows="4" required></textarea>
+          <mat-hint>{{ 'One model ID per line.' | t }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'Allowed image models' | t }}</mat-label>
+          <textarea matInput name="gatewayImageModels" [(ngModel)]="gatewayImageModels" rows="4" required></textarea>
+          <mat-hint>{{ 'One model ID per line.' | t }}</mat-hint>
+        </mat-form-field>
+      </div>
+      <div class="settings-actions">
+        <button mat-button type="button" [disabled]="store.busy()" (click)="closeGateway()">{{ 'Back' | t }}</button>
+        <button mat-flat-button [disabled]="store.busy() || gatewayForm.invalid">{{ 'Save gateway' | t }}</button>
+      </div>
+    </form>
+  } @else {
+    @if (store.settings(); as settings) {
+      <div class="settings-gateway-summary">
+        <div>
+          <strong>{{ 'Provider' | t }}</strong>
+          <div class="hint">{{ settings.provider }}</div>
+        </div>
+        <button mat-stroked-button type="button" [disabled]="store.busy()" (click)="editProvider()">
+          {{ 'Configure provider' | t }}
+        </button>
+      </div>
+    }
+    @if (store.settings()?.gateway; as gateway) {
+      <div class="settings-gateway-summary">
+        <div>
+          <strong>{{ 'Compatible gateway' | t }}</strong>
+          <div class="hint">{{ gateway.baseUrl }}</div>
+        </div>
+        <button mat-stroked-button type="button" [disabled]="store.busy()" (click)="editGateway(gateway)">
+          {{ 'Edit gateway' | t }}
+        </button>
+      </div>
+    }
+    <app-engine-settings [settings]="store.settings()" [busy]="store.busy()" (save)="save($event)" />
+  }
   @if (store.error()) {
     <p class="error" role="alert">{{ store.error() }}</p>
   }

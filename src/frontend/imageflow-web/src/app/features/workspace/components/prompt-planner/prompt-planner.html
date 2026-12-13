@@ -1,6 +1,11 @@
 <section class="panel">
   <div class="panel-head">
-    <span class="step">01</span>
+    <span class="planner-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3a9 9 0 0 0 9 9 9 9 0 0 0-9 9 9 9 0 0 0-9-9 9 9 0 0 0 9-9Z" />
+      </svg>
+    </span>
     <div class="panel-titles">
       <h2>{{ 'Plan a collection' | t }}</h2>
       <p>{{ 'Describe a direction; ImageFlow drafts the prompts for you to review.' | t }}</p>
@@ -15,7 +20,7 @@
         [(ngModel)]="theme"
         required
         maxlength="2000"
-        rows="3"
+        rows="4"
         [placeholder]="'Quiet coastal towns, watercolor, morning light' | t"
       ></textarea>
       <mat-hint>{{

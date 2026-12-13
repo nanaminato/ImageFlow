@@ -22,7 +22,6 @@ import { WorkspaceViewState } from '../data-access/workspace-view-state';
   template: `
     <section class="hero page-heading">
       <div>
-        <span class="eyebrow">{{ 'Manage your work' | t }}</span>
         <h1>{{ 'Prompt management' | t }}</h1>
         <p>{{ 'Find saved plans, refine drafts, and queue reviewed prompts.' | t }}</p>
       </div>
